@@ -70,6 +70,39 @@ def test_show_spawns_the_built_binary_detached(fakes):
     assert kwargs["stderr"] == subprocess.DEVNULL
 
 
+def test_show_with_a_duration_passes_it_before_the_text(fakes):
+    path = osd.build()
+    osd.show("🔊 on · vol 1.2 · speed 1.5x", duration=2.0)
+    (spawn_argv, _), = fakes.spawns
+    assert spawn_argv == [str(path), "--visible", "2.0", "--", "🔊 on · vol 1.2 · speed 1.5x"]
+
+
+def test_show_without_a_duration_is_unchanged_even_for_option_like_text(fakes):
+    path = osd.build()
+    osd.show("--visible")
+    osd.show("x", duration=None)
+    assert [argv for argv, _ in fakes.spawns] == [[str(path), "--visible"], [str(path), "x"]]
+
+
+@pytest.mark.parametrize(
+    "given, sent",
+    [(99, "2.5"), (0, "0.2"), (-3, "0.2"), (2, "2.0"), (1.25, "1.25")],
+)
+def test_show_clamps_the_duration_to_fade_before_the_hard_deadline(fakes, given, sent):
+    osd.build()
+    osd.show("x", duration=given)
+    (argv, _), = fakes.spawns
+    assert argv[1:4] == ["--visible", sent, "--"]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "2", object(), True])
+def test_show_ignores_an_invalid_duration(fakes, bad):
+    path = osd.build()
+    osd.show("x", duration=bad)
+    (argv, _), = fakes.spawns
+    assert argv == [str(path), "x"]
+
+
 def test_build_compiles_once_and_reuses_the_cached_binary(fakes):
     first = osd.build()
     second = osd.build()
@@ -176,3 +209,9 @@ def test_shipped_swift_source_exists_and_takes_text_from_argv():
     assert "DistributedNotificationCenter" in text
     assert "exit(0)" in text and "hardDeadlineSeconds" in text
     assert sys.platform  # the source itself is only compiled by opt-in checks
+
+
+def test_shipped_swift_source_reads_a_clamped_visible_option():
+    text = osd.SOURCE.read_text()
+    assert '"--visible"' in text and '"--"' in text
+    assert "hardDeadlineSeconds = 3.0" in text

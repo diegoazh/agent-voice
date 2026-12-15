@@ -886,6 +886,7 @@ def test_keys_skhd_prints_the_exact_block(monkeypatch, capsys):
         "ctrl + alt - left : /opt/av/bin/agent-voice speed down\n"
         "ctrl + alt - up : /opt/av/bin/agent-voice volume up\n"
         "ctrl + alt - down : /opt/av/bin/agent-voice volume down\n"
+        "ctrl + alt - i : /opt/av/bin/agent-voice status --osd\n"
     )
 
 
@@ -1818,7 +1819,7 @@ def test_statusline_prints_nothing_and_exits_zero_when_config_fails(home, monkey
 @pytest.fixture
 def shown(monkeypatch):
     calls = []
-    monkeypatch.setattr(cli.osd, "show", calls.append)
+    monkeypatch.setattr(cli.osd, "show", lambda text, duration=None: calls.append(text if duration is None else (text, duration)))
     return calls
 
 
@@ -1848,6 +1849,55 @@ def test_show_only_and_invalid_forms_do_not_flash(home, shown):
     main(["speed", "sideways"])
     main(["volume", "sideways"])
     assert shown == []
+
+
+def test_toggle_flashes_on_after_enabling_and_off_after_disabling(home, shown, monkeypatch, capsys):
+    monkeypatch.setattr("agent_voice.player.stop", lambda *a, **k: None)
+    monkeypatch.setattr("agent_voice.waiter.cancel_all", lambda **k: None)
+    config.save({"enabled": False})
+    assert main(["toggle"]) == 0
+    assert capsys.readouterr().out == "enabled\n"
+    assert shown == ["🔊 on"]
+    assert main(["toggle"]) == 0
+    assert capsys.readouterr().out == "disabled\n"
+    assert shown == ["🔊 on", "🔇 off"]
+
+
+def test_bare_on_off_pause_and_plain_status_flash_nothing(home, shown, monkeypatch):
+    monkeypatch.setattr("agent_voice.player.stop", lambda *a, **k: None)
+    monkeypatch.setattr("agent_voice.player.pause", lambda *a, **k: None)
+    monkeypatch.setattr("agent_voice.waiter.cancel_all", lambda **k: None)
+    main(["on"])
+    main(["off"])
+    main(["pause"])
+    main(["status"])
+    assert shown == []
+
+
+def test_status_osd_flashes_state_volume_and_speed_and_prints_like_status(home, shown, capsys):
+    config.save({"enabled": True, "volume": 1.2, "speed": 1.5})
+    assert main(["status"]) == 0
+    plain = capsys.readouterr().out
+    assert shown == []
+    assert main(["status", "--osd"]) == 0
+    assert capsys.readouterr().out == plain
+    assert shown == [("🔊 on · vol 1.2 · speed 1.5x", 2.0)]
+
+
+def test_status_osd_flashes_off_state(home, shown):
+    config.save({"enabled": False, "volume": 1.0, "speed": 1.25})
+    assert main(["status", "--osd"]) == 0
+    assert shown == [("🔇 off · vol 1.0 · speed 1.25x", 2.0)]
+
+
+def test_status_osd_flashes_before_the_model_files_check(home, shown, monkeypatch):
+    def resolve(variant, **k):
+        assert shown, "flash must happen before the model-files check"
+        raise cli.models.ModelsMissingError("gone")
+
+    monkeypatch.setattr("agent_voice.models.resolve", resolve)
+    assert main(["status", "--osd"]) == 0
+    assert len(shown) == 1
 
 
 @pytest.fixture

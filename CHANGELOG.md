@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 Versioning rule (SemVer, pre-1.0): every PR that changes behavior bumps the
 version in `pyproject.toml` and adds an entry here. `fix` -> patch, `feat` -> minor.
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- `agent-voice toggle` now flashes `🔊 on` or `🔇 off` on screen.
+- `agent-voice status --osd` prints the status as before and also flashes the state, volume and speed on screen, e.g. `🔊 on · vol 1.2 · speed 1.5x`.
+- `agent-voice keys skhd` prints one more hotkey: `ctrl + alt - i` runs `status --osd`.
+- `status --osd` stays on screen for about 2 s (the others stay at about 1 s). The display helper changed: run `agent-voice osd build` once after upgrading, or the display stays silent.
+
 ## [0.2.1] - 2026-10-20
 
 ### Fixed

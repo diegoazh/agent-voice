@@ -58,8 +58,8 @@ Run `agent-voice --help` for the full list.
 **Control**
 
 - `on` / `off` - enable or disable automatic speaking (`off` also stops playback).
-- `toggle` - flip automatic speaking.
-- `status` - show settings and whether model files are present.
+- `toggle` - flip automatic speaking (flashes `🔊 on` or `🔇 off` on screen).
+- `status` - show settings and whether model files are present. `status --osd` also flashes them on screen.
 - `pause` - pause or resume the current utterance.
 - `stop` - stop the current utterance.
 
@@ -97,6 +97,7 @@ Run `agent-voice --help` for the full list.
 | `ctrl+alt+c` | speak clipboard |
 | `ctrl+alt+right` | speed up |
 | `ctrl+alt+left` | speed down |
+| `ctrl+alt+i` | show status on screen |
 
 ## Status line
 
@@ -110,7 +111,7 @@ echo "$(your stuff) $(agent-voice statusline)"
 
 ## On-screen display
 
-`agent-voice speed up|down` and `agent-voice volume up|down` (what the hotkeys run) flash the new value on screen for about a second, e.g. `⏩ 1.5x` or `🔊 1.2`, also when the value is already at its limit. The bare `speed` / `volume` forms show nothing.
+`agent-voice speed up|down` and `agent-voice volume up|down` (what the hotkeys run) flash the new value on screen for about a second, e.g. `⏩ 1.5x` or `🔊 1.2`, also when the value is already at its limit. `agent-voice toggle` flashes `🔊 on` or `🔇 off`, and `agent-voice status --osd` flashes the state with volume and speed, e.g. `🔊 on · vol 1.2 · speed 1.5x`, and stays about 2 s because it carries three values. The bare `speed` / `volume` forms, bare `on` / `off`, `pause` and plain `status` show nothing.
 
 The display is a small native helper that must be built once, so it requires `swiftc` (Xcode Command Line Tools: `xcode-select --install`). Run `agent-voice osd build` (it also happens as the last step of `agent-voice install`, which never fails because of it). The command prints the binary path, which is cached under `~/.config/agent-voice/osd/`; if the build fails it prints the reason and exits non-zero. Until the binary exists, or if anything goes wrong, the hotkeys still work and just skip the display; they never compile anything themselves. After [upgrading](#upgrading), run `agent-voice osd build` again if the helper changed. A new display replaces one that is still on screen, and the helper always exits within 3 seconds. Set `AGENT_VOICE_OSD=0` to turn it off.
 
