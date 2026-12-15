@@ -1,12 +1,22 @@
 // Flashes a short text on screen like a key-press visualizer, then exits.
 // Usage: osd "<text>"  (visible ~1 s, fades out ~0.3 s)
+//        osd --visible <seconds> -- "<text>"  (seconds clamped to 0.2...2.5; invalid -> 1 s)
+// The option form is only recognised as `--visible <n> --` at the very start, so plain text
+// is never misread as an option.
 // One at a time: a newer instance makes older ones exit. Hard deadline: always gone within 3 s.
 import AppKit
 
-let text = CommandLine.arguments.dropFirst().joined(separator: " ")
+var args = Array(CommandLine.arguments.dropFirst())
+var visibleSeconds = 1.0
+if args.count >= 3, args[0] == "--visible", args[2] == "--" {
+    if let requested = Double(args[1]), requested.isFinite {
+        visibleSeconds = min(max(requested, 0.2), 2.5)
+    }
+    args.removeFirst(3)
+}
+let text = args.joined(separator: " ")
 if text.isEmpty { exit(0) }
 
-let visibleSeconds = 1.0
 let fadeSeconds = 0.3
 let hardDeadlineSeconds = 3.0
 

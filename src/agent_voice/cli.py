@@ -18,7 +18,8 @@ def _build_parser():
     sub.add_parser("stop", help="stop the current utterance")
     sub.add_parser("pause", help="pause or resume the current utterance")
     sub.add_parser("toggle", help="flip automatic speaking (turning it off also stops playback)")
-    sub.add_parser("status", help="show settings and whether model files are present")
+    status = sub.add_parser("status", help="show settings and whether model files are present")
+    status.add_argument("--osd", action="store_true", help="also flash the state, volume and speed on screen")
     sub.add_parser("statusline", help="print one short line for a status-line script")
     voice = sub.add_parser("voice", help="show or set the default voice")
     voice.add_argument("name", nargs="?")
@@ -94,9 +95,11 @@ def _cmd_off(args) -> int:
 def _cmd_toggle(args) -> int:
     if config.load()["enabled"]:
         _cmd_off(args)
+        osd.show("🔇 off")
         print("disabled")
     else:
         _cmd_on(args)
+        osd.show("🔊 on")
         print("enabled")
     return 0
 
@@ -111,8 +114,14 @@ def _cmd_pause(args) -> int:
     return 0
 
 
+_STATUS_OSD_SECONDS = 2.0  # three values to read: stays longer than the 1 s default
+
+
 def _cmd_status(args) -> int:
     cfg = config.load()
+    if args.osd:
+        state = "🔊 on" if cfg["enabled"] else "🔇 off"
+        osd.show(f"{state} · vol {cfg['volume']} · speed {cfg['speed']}x", duration=_STATUS_OSD_SECONDS)
     try:
         models.resolve(cfg["model"])
         files = "ok"
@@ -597,6 +606,7 @@ def _cmd_keys(args) -> int:
     print(f"ctrl + alt - left : {exe} speed down")
     print(f"ctrl + alt - up : {exe} volume up")
     print(f"ctrl + alt - down : {exe} volume down")
+    print(f"ctrl + alt - i : {exe} status --osd")
     return 0
 
 

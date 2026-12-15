@@ -1,4 +1,4 @@
-"""Brief on-screen display (macOS) for speed/volume changes.
+"""Brief on-screen display (macOS) for speed, volume, on/off and status changes.
 
 `show(text)` starts the cached helper binary detached; it never raises, never waits and
 never compiles. `build()` is the explicit, user-initiated step that compiles the shipped
@@ -8,6 +8,7 @@ pop the Command Line Tools install dialog on machines without them.
 """
 
 import hashlib
+import math
 import os
 import shutil
 import subprocess
@@ -20,6 +21,9 @@ from agent_voice import config
 SOURCE = Path(__file__).parent / "osd_helper" / "osd.swift"
 _COMPILE_TIMEOUT_S = 120
 _OFF_VALUES = {"0", "off", "false", "no"}
+# Visible time bounds (seconds). Max + the 0.3 s fade stays under the helper's 3 s hard deadline.
+_MIN_VISIBLE_S = 0.2
+_MAX_VISIBLE_S = 2.5
 
 
 def _cache_dir() -> Path:
@@ -82,8 +86,15 @@ def build() -> Path:
     return binary
 
 
-def show(text: str) -> None:
-    """Flash `text` on screen for about a second. Silent no-op unless the helper is already built."""
+def _visible_args(duration) -> list:
+    """`--visible N --` for a usable duration (clamped), else nothing (the helper's default)."""
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration):
+        return []
+    return ["--visible", str(float(min(max(duration, _MIN_VISIBLE_S), _MAX_VISIBLE_S))), "--"]
+
+
+def show(text: str, duration=None) -> None:
+    """Flash `text` on screen (about 1 s, or `duration` seconds, clamped). Silent no-op unless built."""
     try:
         if not enabled():
             return
@@ -91,7 +102,7 @@ def show(text: str) -> None:
         if not binary.exists():
             return
         subprocess.Popen(
-            [str(binary), text],
+            [str(binary), *_visible_args(duration), text],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
